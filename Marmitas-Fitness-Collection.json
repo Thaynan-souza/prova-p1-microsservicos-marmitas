@@ -1,0 +1,109 @@
+{
+	"info": {
+		"name": "Marmitas Fitness API - Microsserviços",
+		"description": "Coleção de requisições para a avaliação prática P1. Contém o fluxo completo de e-commerce.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Catálogo (Product Service)",
+			"item": [
+				{
+					"name": "Listar Produtos",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:3001/products"
+					}
+				},
+				{
+					"name": "Cadastrar Produto",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Escondidinho de Patinho\",\n  \"description\": \"Purê de mandioquinha com carne moída magra.\",\n  \"price\": 22.90\n}"
+						},
+						"url": "http://localhost:3001/products"
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Usuários (User Service)",
+			"item": [
+				{
+					"name": "Consultar Usuário",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:3002/users/usr_1"
+					}
+				},
+				{
+					"name": "Cadastrar Usuário",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Novo Cliente\",\n  \"email\": \"cliente@email.com\",\n  \"phone\": \"19988887777\"\n}"
+						},
+						"url": "http://localhost:3002/users"
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Fluxo Principal (Maestro)",
+			"item": [
+				{
+					"name": "Criar Pedido (Orquestração Completa)",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"userId\": \"usr_1\",\n  \"items\": [\n    {\n      \"productId\": \"prod_1\",\n      \"quantity\": 2\n    }\n  ]\n}"
+						},
+						"url": "http://localhost:3003/orders"
+					}
+				},
+				{
+					"name": "Consultar Status do Pedido",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:3003/orders/ord_1"
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Validação e Pagamento",
+			"item": [
+				{
+					"name": "Verificar Estoque Restante",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "http://localhost:3004/inventory/prod_1"
+					}
+				},
+				{
+					"name": "Processar Pagamento (Isolado)",
+					"request": {
+						"method": "POST",
+						"header": [{"key": "Content-Type", "value": "application/json"}],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"orderId\": \"ord_999\",\n  \"amount\": 37.00,\n  \"paymentMethod\": \"PIX\"\n}"
+						},
+						"url": "http://localhost:3005/payments"
+					}
+				}
+			]
+		}
+	]
+}
