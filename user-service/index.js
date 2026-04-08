@@ -1,47 +1,64 @@
 const express = require('express');
+const sqlite3 = require('sqlite3');
+const { open } = require('sqlite');
+
 const app = express();
 app.use(express.json());
+const PORT = 3002; // Porta do User Service
 
-// Rodando na porta 3002 para não dar conflito com o catálogo (3001)
-const PORT = 3002;
+let db;
 
-// Banco de Dados em memória para Usuários
-let users = [
-    {
-        id: "usr_1",
-        name: "Thaynan",
-        email: "thaynan@email.com",
-        phone: "19999999999"
+async function setupDatabase() {
+    db = await open({
+        filename: './database.sqlite',
+        driver: sqlite3.Database
+    });
+
+    await db.exec(`
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            name TEXT,
+            email TEXT,
+            phone TEXT
+        )
+    `);
+
+    const count = await db.get('SELECT COUNT(*) as total FROM users');
+    if (count.total === 0) {
+        await db.run(`
+            INSERT INTO users (id, name, email, phone) 
+            VALUES ('usr_1', 'Thaynan', 'thaynan@email.com', '19999999999')
+        `);
     }
-];
+    console.log("📦 Banco de dados SQLite de Usuários pronto e conectado!");
+}
 
-// 1. Rota para cadastrar um novo usuário (POST /users)
-app.post('/users', (req, res) => {
+app.post('/users', async (req, res) => {
     const { name, email, phone } = req.body;
-    
-    const newUser = {
-        id: `usr_${users.length + 1}`,
-        name,
-        email,
-        phone
-    };
-    
-    users.push(newUser);
-    res.status(201).json(newUser);
+    const newId = `usr_${Date.now()}`;
+
+    try {
+        await db.run(
+            'INSERT INTO users (id, name, email, phone) VALUES (?, ?, ?, ?)',
+            [newId, name, email, phone]
+        );
+        res.status(201).json({ id: newId, name, email, phone });
+    } catch (error) {
+        res.status(500).json({ error: "Erro ao salvar usuário no banco de dados." });
+    }
 });
 
-// 2. Rota para buscar um usuário pelo ID (GET /users/:id)
-app.get('/users/:id', (req, res) => {
-    const user = users.find(u => u.id === req.params.id);
+app.get('/users/:id', async (req, res) => {
+    const user = await db.get('SELECT * FROM users WHERE id = ?', [req.params.id]);
     
     if (!user) {
         return res.status(404).json({ error: "Usuário não encontrado." });
     }
-    
     res.status(200).json(user);
 });
 
-// Inicia o servidor
-app.listen(PORT, () => {
-    console.log(`✅ User Service rodando na porta ${PORT}`);
+setupDatabase().then(() => {
+    app.listen(PORT, () => {
+        console.log(`✅ User Service rodando na porta ${PORT}`);
+    });
 });

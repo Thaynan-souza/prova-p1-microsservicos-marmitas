@@ -1,20 +1,38 @@
 const express = require('express');
+const sqlite3 = require('sqlite3');
+const { open } = require('sqlite');
+
 const app = express();
 app.use(express.json());
+const PORT = 3004; // Porta do Inventory Service
 
-const PORT = 3004;
+let db;
 
-// Banco de Dados em memória para o Estoque
-let inventory = [
-    {
-        productId: "prod_1",
-        availableQuantity: 25
+async function setupDatabase() {
+    db = await open({
+        filename: './database.sqlite',
+        driver: sqlite3.Database
+    });
+
+    await db.exec(`
+        CREATE TABLE IF NOT EXISTS inventory (
+            productId TEXT PRIMARY KEY,
+            availableQuantity INTEGER
+        )
+    `);
+
+    const count = await db.get('SELECT COUNT(*) as total FROM inventory');
+    if (count.total === 0) {
+        await db.run(`
+            INSERT INTO inventory (productId, availableQuantity) 
+            VALUES ('prod_1', 25)
+        `);
     }
-];
+    console.log("📦 Banco de dados SQLite de Estoque pronto e conectado!");
+}
 
-// 1. Rota para consultar o estoque de um produto (GET /inventory/:productId)
-app.get('/inventory/:productId', (req, res) => {
-    const item = inventory.find(i => i.productId === req.params.productId);
+app.get('/inventory/:productId', async (req, res) => {
+    const item = await db.get('SELECT * FROM inventory WHERE productId = ?', [req.params.productId]);
     
     if (!item) {
         return res.status(404).json({ error: "Produto não encontrado no estoque." });
@@ -23,31 +41,40 @@ app.get('/inventory/:productId', (req, res) => {
     res.status(200).json(item);
 });
 
-// 2. Rota para dar baixa no estoque (PUT /inventory/:productId)
-app.put('/inventory/:productId', (req, res) => {
+app.put('/inventory/:productId', async (req, res) => {
     const { quantityToDeduct } = req.body;
-    const itemIndex = inventory.findIndex(i => i.productId === req.params.productId);
-    
-    if (itemIndex === -1) {
-        return res.status(404).json({ error: "Produto não encontrado no estoque." });
-    }
+    const productId = req.params.productId;
 
-    // Regra de negócio: Não permitir pedidos com quantidade superior ao estoque disponível [cite: 61]
-    if (inventory[itemIndex].availableQuantity < quantityToDeduct) {
-        return res.status(400).json({ error: "Estoque insuficiente para esta quantidade." });
+    try {
+        const item = await db.get('SELECT * FROM inventory WHERE productId = ?', [productId]);
+        
+        if (!item) {
+            return res.status(404).json({ error: "Produto não encontrado no estoque." });
+        }
+
+        if (item.availableQuantity < quantityToDeduct) {
+            return res.status(400).json({ error: "Estoque insuficiente para esta quantidade." });
+        }
+
+        const newQuantity = item.availableQuantity - quantityToDeduct;
+        
+        await db.run(
+            'UPDATE inventory SET availableQuantity = ? WHERE productId = ?',
+            [newQuantity, productId]
+        );
+        
+        res.status(200).json({
+            productId: productId,
+            availableQuantity: newQuantity,
+            message: "Estoque atualizado com sucesso."
+        });
+    } catch (error) {
+        res.status(500).json({ error: "Erro ao atualizar o banco de dados de estoque." });
     }
-    
-    // Deduz a quantidade
-    inventory[itemIndex].availableQuantity -= quantityToDeduct;
-    
-    res.status(200).json({
-        productId: inventory[itemIndex].productId,
-        availableQuantity: inventory[itemIndex].availableQuantity,
-        message: "Estoque atualizado com sucesso."
-    });
 });
 
-// Inicia o servidor
-app.listen(PORT, () => {
-    console.log(`✅ Inventory Service rodando na porta ${PORT}`);
+setupDatabase().then(() => {
+    app.listen(PORT, () => {
+        console.log(`✅ Inventory Service rodando na porta ${PORT}`);
+    });
 });

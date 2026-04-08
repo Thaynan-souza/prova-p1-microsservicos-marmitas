@@ -1,66 +1,80 @@
 const express = require('express');
+const sqlite3 = require('sqlite3');
+const { open } = require('sqlite');
+
 const app = express();
 app.use(express.json());
+const PORT = 3003; // Porta do Order Service
 
-const PORT = 3003;
+let db;
 
-// Banco de Dados em memória para Pedidos
-let orders = [];
+async function setupDatabase() {
+    db = await open({
+        filename: './database.sqlite',
+        driver: sqlite3.Database
+    });
 
-// 1. Rota para criar um novo pedido (POST /orders)
+    await db.exec(`
+        CREATE TABLE IF NOT EXISTS orders (
+            id TEXT PRIMARY KEY,
+            userId TEXT,
+            items TEXT,
+            totalAmount REAL,
+            status TEXT
+        )
+    `);
+    console.log("📦 Banco de dados SQLite de Pedidos pronto e conectado!");
+}
+
+
 app.post('/orders', async (req, res) => {
     const { userId, items } = req.body;
     let totalAmount = 0;
 
     try {
-        // --- PASSO A: Verificar Produto e Estoque ---
         for (let item of items) {
-            // Consulta o Serviço de Catálogo (Porta 3001)
             const productRes = await fetch(`http://localhost:3001/products/${item.productId}`);
             if (!productRes.ok) return res.status(404).json({ error: "Produto não encontrado no catálogo." });
             const product = await productRes.json();
 
-            // Consulta o Serviço de Estoque (Porta 3004)
             const inventoryRes = await fetch(`http://localhost:3004/inventory/${item.productId}`);
             if (!inventoryRes.ok) return res.status(404).json({ error: "Produto não encontrado no estoque." });
             const inventory = await inventoryRes.json();
 
-            // Regra: Verifica se tem marmita suficiente
             if (inventory.availableQuantity < item.quantity) {
                 return res.status(400).json({ error: `Estoque insuficiente para a marmita: ${product.name}` });
             }
 
-            // Soma o valor total do pedido
             totalAmount += (product.price * item.quantity);
         }
 
-        // --- PASSO B: Registrar o pedido com status CRIADO ---
-        const newOrder = {
-            id: `ord_${orders.length + 1}`,
-            userId: userId,
-            items: items,
-            totalAmount: totalAmount,
-            status: "CRIADO"
-        };
-        orders.push(newOrder);
+        const orderId = `ord_${Date.now()}`;
+        const itemsJsonString = JSON.stringify(items); 
+        
+        await db.run(
+            'INSERT INTO orders (id, userId, items, totalAmount, status) VALUES (?, ?, ?, ?, ?)',
+            [orderId, userId, itemsJsonString, totalAmount, 'CRIADO']
+        );
 
-        // --- PASSO C: Solicitar Pagamento (Porta 3005) ---
         const paymentRes = await fetch('http://localhost:3005/payments', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                orderId: newOrder.id,
+                orderId: orderId,
                 amount: totalAmount,
                 paymentMethod: "PIX"
             })
         });
         const payment = await paymentRes.json();
 
-        // --- PASSO D: Atualizar Status e dar baixa no Estoque ---
-        if (payment.status === "APROVADO") {
-            newOrder.status = "PAGO";
+        let finalStatus = "CANCELADO";
 
-            // Se pagou, avisa o estoque para dar baixa
+        if (payment.status === "APROVADO") {
+            finalStatus = "PAGO";
+
+            await db.run('UPDATE orders SET status = ? WHERE id = ?', [finalStatus, orderId]);
+
+            // Avisa o estoque para dar baixa
             for (let item of items) {
                 await fetch(`http://localhost:3004/inventory/${item.productId}`, {
                     method: 'PUT',
@@ -69,11 +83,16 @@ app.post('/orders', async (req, res) => {
                 });
             }
         } else {
-            newOrder.status = "CANCELADO";
+            await db.run('UPDATE orders SET status = ? WHERE id = ?', [finalStatus, orderId]);
         }
 
-        // Retorna o pedido finalizado para o cliente
-        res.status(201).json(newOrder);
+        res.status(201).json({
+            id: orderId,
+            userId,
+            items,
+            totalAmount,
+            status: finalStatus
+        });
 
     } catch (error) {
         console.error("Erro no fluxo do pedido:", error);
@@ -81,15 +100,18 @@ app.post('/orders', async (req, res) => {
     }
 });
 
-// 2. Rota para consultar um pedido (GET /orders/:id)
-app.get('/orders/:id', (req, res) => {
-    const order = orders.find(o => o.id === req.params.id);
+app.get('/orders/:id', async (req, res) => {
+    const order = await db.get('SELECT * FROM orders WHERE id = ?', [req.params.id]);
+    
     if (!order) return res.status(404).json({ error: "Pedido não encontrado." });
+    
+    order.items = JSON.parse(order.items);
     
     res.status(200).json(order);
 });
 
-// Inicia o servidor
-app.listen(PORT, () => {
-    console.log(`✅ Order Service rodando na porta ${PORT}`);
+setupDatabase().then(() => {
+    app.listen(PORT, () => {
+        console.log(`✅ Order Service rodando na porta ${PORT}`);
+    });
 });
