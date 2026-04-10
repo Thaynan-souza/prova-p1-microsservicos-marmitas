@@ -1,0 +1,24 @@
+{
+  "name": "prova-p1-microsservicos-marmitas",
+  "version": "1.0.0",
+  "description": "**Aluno:** Thaynan Ferreira Souza   **Matrícula:** CP3032086   **Disciplina:** Arquitetura de Microsserviços (Turma B)",
+  "main": "index.js",
+  "scripts": {
+  "start": "concurrently \"node product-service/index.js\" \"node user-service/index.js\" \"node order-service/index.js\" \"node inventory-service/index.js\" \"node payment-service/index.js\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Thaynan-souza/prova-p1-microsservicos-marmitas.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Thaynan-souza/prova-p1-microsservicos-marmitas/issues"
+  },
+  "homepage": "https://github.com/Thaynan-souza/prova-p1-microsservicos-marmitas#readme",
+  "dependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

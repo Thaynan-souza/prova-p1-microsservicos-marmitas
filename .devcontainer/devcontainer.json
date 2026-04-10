@@ -1,0 +1,5 @@
+{
+  "name": "Marmitas Fitness Environment",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:20",
+  "postCreateCommand": "npm install && cd product-service && npm install && cd ../user-service && npm install && cd ../order-service && npm install && cd ../inventory-service && npm install && cd ../payment-service && npm install"
+}
