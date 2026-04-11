@@ -62,3 +62,18 @@ setupDatabase().then(() => {
         console.log(`✅ User Service rodando na porta ${PORT}`);
     });
 });
+
+// LISTAR TODOS OS USUÁRIOS (Sem ID na URL)
+app.get('/users', async (req, res) => {
+    try {
+        const users = await db.all('SELECT * FROM users');
+        
+        // Se a lista estiver vazia, retorna um array vazio [], o que é normal
+        res.status(200).json(users);
+        
+        console.log("📋 Lista de todos os usuários enviada com sucesso!");
+    } catch (error) {
+        console.error("❌ Erro ao buscar usuários:", error);
+        res.status(500).json({ error: "Erro interno ao listar usuários." });
+    }
+});

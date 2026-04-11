@@ -1,5 +1,13 @@
 {
   "name": "Marmitas Fitness Environment",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:20",
-  "postCreateCommand": "npm install && cd product-service && npm install && cd ../user-service && npm install && cd ../order-service && npm install && cd ../inventory-service && npm install && cd ../payment-service && npm install"
+  "postCreateCommand": "npm install && for dir in product-service user-service order-service inventory-service payment-service; do (cd $dir && npm install); done",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "qwtel.sqlite-viewer",
+        "rangav.vscode-thunder-client"
+      ]
+    }
+  }
 }
